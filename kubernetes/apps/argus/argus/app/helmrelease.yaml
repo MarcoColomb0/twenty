@@ -95,7 +95,9 @@ spec:
               DATABASE_URL: *db-url
               # Its own origin. The session cookie is host-only, so signing in to the panel is
               # separate from the app.
-              BETTER_AUTH_URL: https://panel.${SAAS_SECRET_DOMAIN}
+              BETTER_AUTH_URL: &panel-url https://panel.${SAAS_SECRET_DOMAIN}
+              # Invite links the panel creates point at the public app, not at this internal host.
+              PUBLIC_URL: *app-url
               # Mints the one-minute token the scraper's remote control accepts. The public app
               # does not take it.
               SCRAPER_REMOTE_SECRET: &remote-secret
@@ -134,6 +136,8 @@ spec:
               DATABASE_URL: *db-url
               TZ: Europe/Rome
               APP_URL: *app-url
+              # Links in pushes to admins open the panel, not the public app.
+              PANEL_URL: *panel-url
               # The scheduler queues the scrape when the window opens and reports caps/backlog:
               # keep these the same as the scraper's below.
               # 09:00 to midnight, Europe/Rome (TZ above): no scraping overnight.
