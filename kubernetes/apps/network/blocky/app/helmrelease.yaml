@@ -147,7 +147,6 @@ spec:
             #     pf.${SECRET_DOMAIN}: 192.168.100.11
             #     portfolio-staging.${SECRET_DOMAIN}: 192.168.100.11
             #     prx-home.${SECRET_DOMAIN}: 192.168.100.11
-            #     pz8-home.${SECRET_DOMAIN}: 192.168.100.11
             #     sure.${SECRET_DOMAIN}: 192.168.100.11
             #     whoami-home.${SECRET_DOMAIN}: 192.168.100.11
             #     pve1.lan.${SECRET_DOMAIN}: 192.168.1.3
