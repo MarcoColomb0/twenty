@@ -67,6 +67,151 @@ spec:
               reason: "blocked by the CrowdSec bouncer, not client behaviour"
               expression:
                 - evt.Unmarshaled.envoy != nil && evt.Unmarshaled.envoy.response_code_details == "ext_authz_denied"
+      # CardShelf (the argus app's public host) -- WATCH-ONLY. Every scenario
+      # below carries remediation: false, and profiles.yaml only bans on
+      # Alert.Remediation == true, so they raise alerts and never a decision.
+      # The switch to active is tracked in MarcoColomb0/argus#135.
+      #
+      # Field names are what cscli explain shows for an envoy-external line:
+      # evt.Parsed.request is the path without the query (crowdsecurity/
+      # http-logs strips it), evt.Parsed.http_args the query, http_status a
+      # string. Regexes use [.] rather than \. so the expr string needs no
+      # escaping, and none of them contains a brace after a dollar sign, which
+      # Flux postBuild would substitute.
+      scenarios:
+        # The edge allow list the app host is meant to enforce in its HTTPRoute,
+        # run first as a report: a request it would refuse raises one alert.
+        # The list is the app's route inventory (shared/waf.json in argus); when
+        # that changes, this changes with it. Next-Action shape is not checked
+        # here because the access log does not carry the header.
+        #
+        # One alert per address per hour, not per path. Unknown pages answer
+        # 307 rather than 404, so http-probing never bans a scanner walking
+        # paths here, and per-path alerts would let one scanner raise hundreds
+        # -- the same flood that once spent the console's monthly quota. A route
+        # real people miss shows up across addresses and days anyway. The
+        # misses every browser makes (robots.txt, iOS touch icons, .well-known)
+        # are excluded so they cannot use up an address's hour first.
+        cardshelf-unlisted-route.yaml: |
+          type: trigger
+          name: cardshelf/unlisted-route
+          description: "CardShelf request outside the route allow list (watch-only)"
+          filter: |
+            evt.Meta.log_type == 'http_access-log'
+            && evt.Meta.target_fqdn == 'app.${SAAS_SECRET_DOMAIN}'
+            && !(evt.Parsed.request matches '^/(robots[.]txt|apple-touch-icon[A-Za-z0-9-]*[.]png|[.]well-known/.*)$')
+            && !(
+              (evt.Meta.http_verb in ['GET', 'HEAD'] && (
+                evt.Parsed.request matches '^/((alerts|cards|import|login|market|notifications|portfolios|sealed|settings|wanted|~offline)|cards/[A-Za-z0-9._-]{1,64}|portfolios/[0-9a-fA-F-]{36}|(products|sealed)/[1-9][0-9]{0,9})?$'
+                || evt.Parsed.request matches '^/(_next/static/.+|favicon[.]ico|manifest[.]webmanifest|sw[.]js|(icons|og|email)/[A-Za-z0-9._-]+)$'))
+              || (evt.Meta.http_verb == 'GET' && (
+                evt.Parsed.request matches '^/(api/(auth/get-session|health|images/product/[1-9][0-9]{0,9}|search/(cards|products|sealed)|mobile/(alerts|catalog|holdings|home|market|notifications|portfolios|wanted|holdings/[0-9a-fA-F-]{36}))|invite/[A-Za-z0-9_-]{43})$'
+                || (evt.Parsed.request == '/_next/image' && evt.Parsed.http_args matches '(^|&)url=(/|%2[Ff])(icons|og)(/|%2[Ff])[A-Za-z0-9._-]+(&|$)')))
+              || (evt.Meta.http_verb == 'POST' && (
+                evt.Parsed.request matches '^/((alerts|cards|import|login|market|notifications|portfolios|sealed|settings|wanted)|cards/[A-Za-z0-9._-]{1,64}|portfolios/[0-9a-fA-F-]{36}|(products|sealed)/[1-9][0-9]{0,9})?$'
+                || evt.Parsed.request matches '^/api/(auth/(email-otp/send-verification-otp|sign-in/email-otp|sign-out)|push|mobile/(alerts|approve|holdings|holdings/[0-9a-fA-F-]{36}/sell|notifications/read|wanted))$'))
+              || (evt.Meta.http_verb == 'PATCH'
+                && evt.Parsed.request matches '^/api/mobile/(holdings|alerts|wanted)/[0-9a-fA-F-]{36}$')
+              || (evt.Meta.http_verb == 'DELETE'
+                && evt.Parsed.request matches '^/api/(push|mobile/((holdings|alerts|wanted|notifications)/[0-9a-fA-F-]{36}|notifications))$')
+            )
+          groupby: evt.Meta.source_ip
+          blackhole: 1h
+          labels:
+            service: http
+            behavior: "http:scan"
+            label: "CardShelf unlisted route"
+            remediation: false
+        # Rate scenarios. Both hosts, because the legacy one still serves /api
+        # until 2026-12-11. Starting thresholds, to be tuned from the watch week.
+        #
+        # The code-send endpoint answers 200 whether or not a mail went out, so
+        # volume is the only signal. The app caps at 20 per address per hour
+        # silently.
+        cardshelf-otp-send-flood.yaml: |
+          type: leaky
+          name: cardshelf/otp-send-flood
+          description: "CardShelf sign-in code requests flood (watch-only)"
+          filter: |
+            evt.Meta.log_type == 'http_access-log'
+            && evt.Meta.target_fqdn in ['app.${SAAS_SECRET_DOMAIN}', 'argus.${SECRET_DOMAIN}']
+            && evt.Meta.http_verb == 'POST'
+            && evt.Parsed.request == '/api/auth/email-otp/send-verification-otp'
+          groupby: evt.Meta.source_ip
+          capacity: 10
+          leakspeed: 1m
+          blackhole: 5m
+          labels:
+            service: http
+            behavior: "http:bruteforce"
+            label: "CardShelf code request flood"
+            remediation: false
+        # 400 is a wrong or expired code, 403 the third wrong guess on one code.
+        # A person mistypes once or twice.
+        cardshelf-otp-guess.yaml: |
+          type: leaky
+          name: cardshelf/otp-guess
+          description: "CardShelf sign-in code guessing (watch-only)"
+          filter: |
+            evt.Meta.log_type == 'http_access-log'
+            && evt.Meta.target_fqdn in ['app.${SAAS_SECRET_DOMAIN}', 'argus.${SECRET_DOMAIN}']
+            && evt.Meta.http_verb == 'POST'
+            && evt.Parsed.request == '/api/auth/sign-in/email-otp'
+            && evt.Meta.http_status in ['400', '403']
+          groupby: evt.Meta.source_ip
+          capacity: 10
+          leakspeed: 90s
+          blackhole: 5m
+          labels:
+            service: http
+            behavior: "http:bruteforce"
+            label: "CardShelf code guessing"
+            remediation: false
+        # Every invite link answers 303, valid or not, so only the count tells a
+        # guesser from a person, who clicks once. Mail link scanners fetch
+        # invite URLs too, from addresses shared across many mailboxes: check
+        # the watch week for those before this one is allowed to ban.
+        cardshelf-invite-guess.yaml: |
+          type: leaky
+          name: cardshelf/invite-guess
+          description: "CardShelf invite token guessing (watch-only)"
+          filter: |
+            evt.Meta.log_type == 'http_access-log'
+            && evt.Meta.target_fqdn == 'app.${SAAS_SECRET_DOMAIN}'
+            && evt.Meta.http_verb == 'GET'
+            && evt.Parsed.request startsWith '/invite/'
+          groupby: evt.Meta.source_ip
+          capacity: 5
+          leakspeed: 10m
+          blackhole: 5m
+          labels:
+            service: http
+            behavior: "http:bruteforce"
+            label: "CardShelf invite guessing"
+            remediation: false
+        # The phone API answers 401 to a missing or dead session cookie. A phone
+        # resuming on an expired session fires a handful at once, and a carrier
+        # NAT puts many phones behind one address, so this is only a guess at
+        # cookie replay -- the threshold needs the watch week before it bans.
+        # Signed-out pages answer 307, not 401, and are deliberately not counted.
+        cardshelf-mobile-401.yaml: |
+          type: leaky
+          name: cardshelf/mobile-401
+          description: "CardShelf phone API unauthorised burst (watch-only)"
+          filter: |
+            evt.Meta.log_type == 'http_access-log'
+            && evt.Meta.target_fqdn in ['app.${SAAS_SECRET_DOMAIN}', 'argus.${SECRET_DOMAIN}']
+            && evt.Parsed.request startsWith '/api/mobile/'
+            && evt.Meta.http_status == '401'
+          groupby: evt.Meta.source_ip
+          capacity: 30
+          leakspeed: 10s
+          blackhole: 5m
+          labels:
+            service: http
+            behavior: "http:bruteforce"
+            label: "CardShelf phone API 401 burst"
+            remediation: false
 
     agent:
       # Only the external gateway is worth watching: envoy-internal serves the
@@ -284,6 +429,29 @@ spec:
               apply:
                 - RemoveInBandRuleByID(911100) # method not allowed by policy
                 - RemoveInBandRuleByID(942100) # SQL injection via libinjection
+            # CardShelf's phone app edits and deletes with PATCH and DELETE, and
+            # the web app's push unsubscribe is DELETE /api/push. Each one is a
+            # 911100 hit, refused with 403, and a handful in a row overflow
+            # appsec-native into a ban -- a phone on mobile data editing a few
+            # holdings takes its carrier NAT with it.
+            #
+            # Narrower than the hosts above: method and path as well as host,
+            # so every other method and path on the app keeps the rule. req is
+            # the request rebuilt from the bouncer's X-Crowdsec-Appsec-* headers,
+            # so Method and URL.Path are the client's. The legacy host is here
+            # because old phone builds still call it, until it goes on
+            # 2026-12-11.
+            - filter: >-
+                IsInBand
+                && req.Host in ["app.${SAAS_SECRET_DOMAIN}", "argus.${SECRET_DOMAIN}"]
+                && (
+                  (req.Method == "PATCH"
+                    && req.URL.Path matches "^/api/mobile/(holdings|alerts|wanted)/[0-9a-fA-F-]{36}$")
+                  || (req.Method == "DELETE"
+                    && (req.URL.Path matches "^/api/mobile/(holdings|alerts|wanted|notifications)/[0-9a-fA-F-]{36}$"
+                      || req.URL.Path in ["/api/mobile/notifications", "/api/push"])))
+              apply:
+                - RemoveInBandRuleByID(911100) # method not allowed by policy
           # By default every in-band block raises its own alert. A scanner sends
           # hundreds of requests in the seconds before its ban reaches the
           # bouncer, so one burst became 100-330 alerts: 1316 of 1339 in a week
