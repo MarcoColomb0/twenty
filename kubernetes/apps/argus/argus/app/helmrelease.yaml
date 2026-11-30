@@ -310,3 +310,16 @@ spec:
           - backendRefs:
               - identifier: app
                 port: *web-port
+            # Headers Next.js uses between its own layers and no client ever sends
+            # (CVE-2025-29927: x-middleware-subrequest skipped middleware, which is
+            # this app's only gate in front of page redirects). Removed at the
+            # router, after ext_authz, so AppSec still sees them and bans the
+            # sender, and they are gone even while AppSec fails open. Exact names
+            # only -- Gateway API has no prefix removal, so x-middleware-request-*
+            # and x-invoke-* are left to the hub's virtual patches.
+            filters:
+              - type: RequestHeaderModifier
+                requestHeaderModifier:
+                  remove:
+                    - x-middleware-subrequest
+                    - x-middleware-override-headers
