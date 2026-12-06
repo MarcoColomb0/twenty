@@ -52,6 +52,9 @@ spec:
               # The public origin, also on the worker and scraper. The old host is redirected by
               # httproute.yaml.
               BETTER_AUTH_URL: &app-url https://app.${SAAS_SECRET_DOMAIN}
+              # The landing page, the only origin allowed to POST /api/invite-requests cross-origin.
+              # Pairs with TURNSTILE_SECRET_KEY in argus-secret; the route answers 503 without both.
+              SITE_ORIGIN: https://${SAAS_SECRET_DOMAIN}
             envFrom:
               - secretRef:
                   name: argus-secret
