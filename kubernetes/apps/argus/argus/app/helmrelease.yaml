@@ -147,7 +147,7 @@ spec:
               SCRAPE_WINDOW: "9-24"
               SCRAPE_HOURLY_CAP: "120"
               SCRAPE_DAILY_CAP: "1800"
-              SCRAPE_WINDOW_JITTER_M: "0"
+              SCRAPE_WINDOW_JITTER_M: "30"
             envFrom: &worker-envfrom
               - secretRef:
                   name: argus-secret
@@ -186,7 +186,7 @@ spec:
               # leans on; the yellow-card and post-block ramp guards still apply.
               # 09:00 to midnight, Europe/Rome (TZ above): no scraping overnight.
               SCRAPE_WINDOW: "9-24"
-              SCRAPE_WINDOW_JITTER_M: "0"
+              SCRAPE_WINDOW_JITTER_M: "30"
               # ~110-130 pages/hour before the cap: 25-50 page sessions 8-20 s apart, 3-8 minute
               # breaks. 15 hours at 120 is the daily cap, less up to 25% per day.
               SCRAPE_HOURLY_CAP: "120"
