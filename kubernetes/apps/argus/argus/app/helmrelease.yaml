@@ -15,6 +15,10 @@ spec:
       web:
         # Two, on different nodes, so a node reboot or upgrade does not take the site down.
         replicas: 2
+        # Rolling (default 25%: one extra pod, none taken down first) so a release never takes both
+        # pods down at once, as Recreate did. One new pod at a time also means one migrate init
+        # container at a time; migrations only add, so the old pods keep working meanwhile.
+        strategy: RollingUpdate
         pod:
           topologySpreadConstraints:
             - maxSkew: 1
@@ -85,6 +89,8 @@ spec:
       # host and reachable only from the LAN (httproute.yaml). No migrate init container: web runs
       # the migrations for both.
       panel:
+        # One replica: rolling starts the new pod before stopping the old one.
+        strategy: RollingUpdate
         annotations:
           reloader.stakater.com/auto: "true"
         containers:
