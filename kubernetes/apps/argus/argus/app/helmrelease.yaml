@@ -309,8 +309,109 @@ spec:
             namespace: network
             sectionName: https
         # /vnc is on the panel's host only (httproute.yaml); the public app answers 404 there.
+        #
+        # Allow list, enforced since 2026-12-07 (MarcoColomb0/argus#135). The host used to be one
+        # catch-all rule, so every scanner path reached Next.js: unknown pages answered 307 to the
+        # sign-in page, which hid them from http-probing, and Better Auth served all of its
+        # endpoints (admin, password, user update) to the internet although the app uses four.
+        # Now only the method + path pairs in the app's route inventory (shared/waf.json in argus)
+        # match; anything else gets Envoy's own 404 (route_not_found) without reaching the pod, and
+        # those 404s feed http-probing. A watch week with the same list as a CrowdSec scenario
+        # (cardshelf/unlisted-route, security/crowdsec) found no real request it would refuse
+        # other than routes the list had missed, all added below. When the inventory changes,
+        # this list and that scenario change together.
+        #
+        # RegularExpression paths are Envoy RE2, a full match on the normalised path without the
+        # query string; EG lifts the RE2 program-size limit, so long alternations are fine. One
+        # method per match (Gateway API has no method list), hence the GET/HEAD pairs. Limits on
+        # the installed CRD: 16 rules, 64 matches per rule, 128 across the route.
+        # [0-9a-fA-F-]{36} stands for a uuid; the app validates the exact form.
         rules:
-          - backendRefs:
+          - matches:
+              # Pages, and RSC navigation (same paths with RSC: 1 / ?_rsc=).
+              - method: GET
+                path: &pages
+                  type: RegularExpression
+                  value: '^/((alerts|cards|import|login|market|notifications|portfolios|sealed|settings|wanted|~offline)|cards/[A-Za-z0-9._-]{1,64}|portfolios/[0-9a-fA-F-]{36}|(products|sealed)/[1-9][0-9]{0,9})?$'
+              - method: HEAD
+                path: *pages
+              # Server actions: a POST to the page's own URL with a Next-Action id. The id changes
+              # with every build, so only its shape is matched (Next 16: 42 lowercase hex, first
+              # byte 00, 40 or 60). /~offline has no actions.
+              - method: POST
+                path:
+                  type: RegularExpression
+                  value: '^/((alerts|cards|import|login|market|notifications|portfolios|sealed|settings|wanted)|cards/[A-Za-z0-9._-]{1,64}|portfolios/[0-9a-fA-F-]{36}|(products|sealed)/[1-9][0-9]{0,9})?$'
+                headers:
+                  - name: next-action
+                    type: RegularExpression
+                    value: '^(00|40|60)[0-9a-f]{40}$'
+              # Build output and public files.
+              - method: GET
+                path: &next-static
+                  type: PathPrefix
+                  value: /_next/static/
+              - method: HEAD
+                path: *next-static
+              - method: GET
+                path: &public-files
+                  type: RegularExpression
+                  value: '^/(favicon[.]ico|manifest[.]webmanifest|sw[.]js|(icons|og|email)/[A-Za-z0-9._-]+)$'
+              - method: HEAD
+                path: *public-files
+              # The image optimiser only for the app's own icons: with a remote url it is an open
+              # fetcher. Browsers send the value encoded (%2F); the bare slash is accepted too, so
+              # the match holds for a client that does not encode it.
+              - method: GET
+                path:
+                  type: Exact
+                  value: /_next/image
+                queryParams:
+                  - name: url
+                    type: RegularExpression
+                    value: '^(/|%2[Ff])(icons|og)(/|%2[Ff])[A-Za-z0-9._-]+$'
+              # Card art, public and signed out: browsers and the phone app load every card image
+              # through it, so leaving it out (as the watch-week list did) breaks the catalogue
+              # for everyone outside the LAN. tcgdex or optcg, then 2 to 8 segments ending in an
+              # image extension; cm was removed from the app and is refused here.
+              - method: GET
+                path: &card-art
+                  type: RegularExpression
+                  value: '^/api/images/card/(tcgdex|optcg)(/[A-Za-z0-9._-]+){1,7}/[A-Za-z0-9._-]+[.](webp|jpg|jpeg|png)$'
+              - method: HEAD
+                path: *card-art
+              # Read API. Better Auth: only get-session (the phone app); /api/health stays for Gatus.
+              - method: GET
+                path:
+                  type: RegularExpression
+                  value: '^/api/(auth/get-session|health|images/product/[1-9][0-9]{0,9}|search/(cards|products|sealed)|mobile/(alerts|catalog|holdings|home|market|notifications|portfolios|sets|wanted|holdings/[0-9a-fA-F-]{36}))$'
+              - method: GET
+                path:
+                  type: RegularExpression
+                  value: '^/invite/[A-Za-z0-9_-]{43}$'
+              # Write API. Better Auth: the code request, the code sign-in and sign-out only.
+              # csp-report (browser CSP reports), invite-requests (the landing's form, posted
+              # cross-origin) and webhooks/resend (Resend's servers, Svix-signed) arrive signed out
+              # and without cookies.
+              - method: POST
+                path:
+                  type: RegularExpression
+                  value: '^/api/(auth/(email-otp/send-verification-otp|sign-in/email-otp|sign-out)|csp-report|invite-requests|push|webhooks/resend|mobile/(alerts|approve|holdings|holdings/[0-9a-fA-F-]{36}/sell|notifications/read|wanted))$'
+              # The CORS preflight the landing's browser sends before posting the invite form.
+              - method: OPTIONS
+                path:
+                  type: Exact
+                  value: /api/invite-requests
+              # PATCH/DELETE from the phone app, and DELETE /api/push (web push off in Settings).
+              - method: PATCH
+                path:
+                  type: RegularExpression
+                  value: '^/api/mobile/(holdings|alerts|wanted)/[0-9a-fA-F-]{36}$'
+              - method: DELETE
+                path:
+                  type: RegularExpression
+                  value: '^/api/(push|mobile/((holdings|alerts|wanted|notifications)/[0-9a-fA-F-]{36}|notifications))$'
+            backendRefs:
               - identifier: app
                 port: *web-port
             # Headers Next.js uses between its own layers and no client ever sends
