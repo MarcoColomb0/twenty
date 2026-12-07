@@ -67,10 +67,12 @@ spec:
               reason: "blocked by the CrowdSec bouncer, not client behaviour"
               expression:
                 - evt.Unmarshaled.envoy != nil && evt.Unmarshaled.envoy.response_code_details == "ext_authz_denied"
-      # CardShelf (the argus app's public host) -- WATCH-ONLY. Every scenario
-      # below carries remediation: false, and profiles.yaml only bans on
-      # Alert.Remediation == true, so they raise alerts and never a decision.
-      # The switch to active is tracked in MarcoColomb0/argus#135.
+      # CardShelf (the argus app's public host). Ran watch-only for a week,
+      # 2026-11-30 to 2026-12-07 (MarcoColomb0/argus#135): profiles.yaml only
+      # bans on Alert.Remediation == true, so remediation: false raises alerts
+      # and never a decision. Since 2026-12-07 the two sign-in code scenarios
+      # ban; invite-guess and mobile-401 stay watch-only until 2026-12-14, and
+      # unlisted-route stays a report because the HTTPRoute enforces the list.
       #
       # Field names are what cscli explain shows for an envoy-external line:
       # evt.Parsed.request is the path without the query (crowdsecurity/
@@ -79,23 +81,31 @@ spec:
       # escaping, and none of them contains a brace after a dollar sign, which
       # Flux postBuild would substitute.
       scenarios:
-        # The edge allow list the app host is meant to enforce in its HTTPRoute,
-        # run first as a report: a request it would refuse raises one alert.
-        # The list is the app's route inventory (shared/waf.json in argus); when
-        # that changes, this changes with it. Next-Action shape is not checked
-        # here because the access log does not carry the header.
+        # The edge allow list the app host enforces in its HTTPRoute (argus/argus
+        # helmrelease.yaml), kept here as a report: a request outside it raises
+        # one alert. It ran alone for the watch week; now the route answers 404
+        # to the same requests, so an alert means a refused request, and a real
+        # one shows up here first. The list is the app's route inventory
+        # (shared/waf.json in argus); when that changes, both change with it.
+        # Next-Action shape is not checked here because the access log does not
+        # carry the header.
         #
-        # One alert per address per hour, not per path. Unknown pages answer
-        # 307 rather than 404, so http-probing never bans a scanner walking
-        # paths here, and per-path alerts would let one scanner raise hundreds
-        # -- the same flood that once spent the console's monthly quota. A route
+        # The watch week caught the list's own gaps: card art (every image in
+        # the app, public and signed out), the landing's invite form and its
+        # CORS preflight, CSP reports and Resend's webhook were missing, and
+        # would have been refused. Added 2026-12-07 together with the route.
+        #
+        # One alert per address per hour, not per path. Per-path alerts would
+        # let one scanner raise hundreds -- the same flood that once spent the
+        # console's monthly quota; banning scanners is http-probing's job, now
+        # that unknown paths answer 404 instead of the app's 307. A route
         # real people miss shows up across addresses and days anyway. The
         # misses every browser makes (robots.txt, iOS touch icons, .well-known)
         # are excluded so they cannot use up an address's hour first.
         cardshelf-unlisted-route.yaml: |
           type: trigger
           name: cardshelf/unlisted-route
-          description: "CardShelf request outside the route allow list (watch-only)"
+          description: "CardShelf request outside the route allow list (report only)"
           filter: |
             evt.Meta.log_type == 'http_access-log'
             && evt.Meta.target_fqdn == 'app.${SAAS_SECRET_DOMAIN}'
@@ -103,13 +113,15 @@ spec:
             && !(
               (evt.Meta.http_verb in ['GET', 'HEAD'] && (
                 evt.Parsed.request matches '^/((alerts|cards|import|login|market|notifications|portfolios|sealed|settings|wanted|~offline)|cards/[A-Za-z0-9._-]{1,64}|portfolios/[0-9a-fA-F-]{36}|(products|sealed)/[1-9][0-9]{0,9})?$'
-                || evt.Parsed.request matches '^/(_next/static/.+|favicon[.]ico|manifest[.]webmanifest|sw[.]js|(icons|og|email)/[A-Za-z0-9._-]+)$'))
+                || evt.Parsed.request matches '^/(_next/static/.+|favicon[.]ico|manifest[.]webmanifest|sw[.]js|(icons|og|email)/[A-Za-z0-9._-]+)$'
+                || evt.Parsed.request matches '^/api/images/card/(tcgdex|optcg)(/[A-Za-z0-9._-]+){1,7}/[A-Za-z0-9._-]+[.](webp|jpg|jpeg|png)$'))
               || (evt.Meta.http_verb == 'GET' && (
-                evt.Parsed.request matches '^/(api/(auth/get-session|health|images/product/[1-9][0-9]{0,9}|search/(cards|products|sealed)|mobile/(alerts|catalog|holdings|home|market|notifications|portfolios|wanted|holdings/[0-9a-fA-F-]{36}))|invite/[A-Za-z0-9_-]{43})$'
+                evt.Parsed.request matches '^/(api/(auth/get-session|health|images/product/[1-9][0-9]{0,9}|search/(cards|products|sealed)|mobile/(alerts|catalog|holdings|home|market|notifications|portfolios|sets|wanted|holdings/[0-9a-fA-F-]{36}))|invite/[A-Za-z0-9_-]{43})$'
                 || (evt.Parsed.request == '/_next/image' && evt.Parsed.http_args matches '(^|&)url=(/|%2[Ff])(icons|og)(/|%2[Ff])[A-Za-z0-9._-]+(&|$)')))
               || (evt.Meta.http_verb == 'POST' && (
                 evt.Parsed.request matches '^/((alerts|cards|import|login|market|notifications|portfolios|sealed|settings|wanted)|cards/[A-Za-z0-9._-]{1,64}|portfolios/[0-9a-fA-F-]{36}|(products|sealed)/[1-9][0-9]{0,9})?$'
-                || evt.Parsed.request matches '^/api/(auth/(email-otp/send-verification-otp|sign-in/email-otp|sign-out)|push|mobile/(alerts|approve|holdings|holdings/[0-9a-fA-F-]{36}/sell|notifications/read|wanted))$'))
+                || evt.Parsed.request matches '^/api/(auth/(email-otp/send-verification-otp|sign-in/email-otp|sign-out)|csp-report|invite-requests|push|webhooks/resend|mobile/(alerts|approve|holdings|holdings/[0-9a-fA-F-]{36}/sell|notifications/read|wanted))$'))
+              || (evt.Meta.http_verb == 'OPTIONS' && evt.Parsed.request == '/api/invite-requests')
               || (evt.Meta.http_verb == 'PATCH'
                 && evt.Parsed.request matches '^/api/mobile/(holdings|alerts|wanted)/[0-9a-fA-F-]{36}$')
               || (evt.Meta.http_verb == 'DELETE'
@@ -123,7 +135,8 @@ spec:
             label: "CardShelf unlisted route"
             remediation: false
         # Rate scenarios. Both hosts, because the legacy one still serves /api
-        # until 2026-12-11. Starting thresholds, to be tuned from the watch week.
+        # until 2026-12-11. Starting thresholds; the watch week (2026-11-30 to
+        # 2026-12-07) had no hit on any of the four, so they are unchanged.
         #
         # The code-send endpoint answers 200 whether or not a mail went out, so
         # volume is the only signal. The app caps at 20 per address per hour
@@ -131,7 +144,7 @@ spec:
         cardshelf-otp-send-flood.yaml: |
           type: leaky
           name: cardshelf/otp-send-flood
-          description: "CardShelf sign-in code requests flood (watch-only)"
+          description: "CardShelf sign-in code requests flood"
           filter: |
             evt.Meta.log_type == 'http_access-log'
             && evt.Meta.target_fqdn in ['app.${SAAS_SECRET_DOMAIN}', 'argus.${SECRET_DOMAIN}']
@@ -145,13 +158,16 @@ spec:
             service: http
             behavior: "http:bruteforce"
             label: "CardShelf code request flood"
-            remediation: false
+            # Bans since 2026-12-07: ten code requests from one address within
+            # minutes is no person signing in, and the 200 hides it from
+            # everything else.
+            remediation: true
         # 400 is a wrong or expired code, 403 the third wrong guess on one code.
         # A person mistypes once or twice.
         cardshelf-otp-guess.yaml: |
           type: leaky
           name: cardshelf/otp-guess
-          description: "CardShelf sign-in code guessing (watch-only)"
+          description: "CardShelf sign-in code guessing"
           filter: |
             evt.Meta.log_type == 'http_access-log'
             && evt.Meta.target_fqdn in ['app.${SAAS_SECRET_DOMAIN}', 'argus.${SECRET_DOMAIN}']
@@ -166,7 +182,9 @@ spec:
             service: http
             behavior: "http:bruteforce"
             label: "CardShelf code guessing"
-            remediation: false
+            # Bans since 2026-12-07: ten wrong codes is guessing, and nobody
+            # who received the mail gets there.
+            remediation: true
         # Every invite link answers 303, valid or not, so only the count tells a
         # guesser from a person, who clicks once. Mail link scanners fetch
         # invite URLs too, from addresses shared across many mailboxes: check
@@ -188,6 +206,8 @@ spec:
             service: http
             behavior: "http:bruteforce"
             label: "CardShelf invite guessing"
+            # Watch-only until 2026-12-14: one more week to see mail link
+            # scanners before it may ban.
             remediation: false
         # The phone API answers 401 to a missing or dead session cookie. A phone
         # resuming on an expired session fires a handful at once, and a carrier
@@ -211,6 +231,8 @@ spec:
             service: http
             behavior: "http:bruteforce"
             label: "CardShelf phone API 401 burst"
+            # Watch-only until 2026-12-14: carrier NAT makes a false ban here
+            # cost many phones at once; one more week before it may ban.
             remediation: false
 
     agent:
