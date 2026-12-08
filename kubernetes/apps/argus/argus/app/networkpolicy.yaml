@@ -113,6 +113,64 @@ spec:
   policyTypes:
     - Ingress
 ---
+# Egress for the web, panel and worker pods (the scraper has its own below). The web app fetches
+# remote content on a visitor's behalf (card art through /api/images/card), so a request forged
+# server-side must not be able to reach the LAN or the cluster. Allowed:
+#  - the internet, minus private, CGNAT and link-local ranges: TCGdex, optcgapi and CardMarket
+#    downloads, the ECB rates, Resend, Cloudflare Turnstile, web push services;
+#  - the Postgres cluster, which every one of them uses (the web pods' migrate init container too);
+#  - kube-dns. Cluster DNS forwards the app's own hostnames to the LAN resolver, so the public and
+#    panel names are looked up through it; none of these pods connects to them (the worker only
+#    puts APP_URL and PANEL_URL into push links, the panel mints the scraper remote token but never
+#    calls the scraper: the browser does, through the internal gateway).
+# Nothing else is needed: no pod here calls another Argus pod or any other service in the cluster.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: argus-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: argus
+    matchExpressions:
+      - key: app.kubernetes.io/controller
+        operator: In
+        values:
+          - web
+          - panel
+          - worker
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: postgres-argus
+      ports:
+        - port: 5432
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
 # The scraper's browser loads untrusted pages. It may reach the internet, its database and DNS;
 # nothing else on the cluster or the LAN. Only the internal gateway reaches it, for remote control
 # from the panel's host.
