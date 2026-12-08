@@ -63,18 +63,48 @@ spec:
             envFrom:
               - secretRef:
                   name: argus-secret
+            # Liveness answers from the process alone (/api/live), readiness also asks Postgres
+            # (/api/health). With one probe on both, a database failover longer than a minute would
+            # make the kubelet restart every web and panel pod although only the database is away.
+            # Now a pod without the database just leaves the Service until it is back.
             probes:
-              liveness: &web-probes
+              startup: &web-startup
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/live
+                    port: &web-port 3000
+                  # Up to 90s for Next to come up before liveness takes over.
+                  periodSeconds: 3
+                  timeoutSeconds: 2
+                  failureThreshold: 30
+              liveness: &web-liveness
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/live
+                    port: *web-port
+                  periodSeconds: 15
+                  timeoutSeconds: 5
+                  failureThreshold: 4
+              readiness: &web-readiness
                 enabled: true
                 custom: true
                 spec:
                   httpGet:
                     path: /api/health
-                    port: &web-port 3000
-                  periodSeconds: 15
+                    port: *web-port
+                  periodSeconds: 10
                   timeoutSeconds: 5
-                  failureThreshold: 4
-              readiness: *web-probes
+                  failureThreshold: 3
+            # Keep serving for a few seconds after the pod is marked terminating: Envoy drops the
+            # endpoint on its own schedule, and SIGTERM straight away can return 502s during a rollout.
+            lifecycle: &web-lifecycle
+              preStop:
+                sleep:
+                  seconds: 5
             securityContext: *restricted
             resources:
               # requests.cpu + limits.memory only, as everywhere in twenty: with no
@@ -120,8 +150,10 @@ spec:
               - secretRef:
                   name: argus-secret
             probes:
-              liveness: *web-probes
-              readiness: *web-probes
+              startup: *web-startup
+              liveness: *web-liveness
+              readiness: *web-readiness
+            lifecycle: *web-lifecycle
             securityContext: *restricted
             resources:
               requests:
