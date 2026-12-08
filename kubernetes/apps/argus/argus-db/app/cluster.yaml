@@ -10,6 +10,14 @@ spec:
   # -- a barman plugin bump took every database offline for ~2 minutes at once.
   # Switchover promotes the already-updated replica first: seconds, not minutes.
   primaryUpdateMethod: switchover
+  # Quorum sync replication: a commit waits for the replica, so a failover loses no saved
+  # changes. "preferred" drops the wait when the replica is away, so writes never block --
+  # the trade-off is that losing the replica and then the primary can still lose data.
+  postgresql:
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: preferred
   inheritedMetadata:
     annotations:
       resize.topolvm.io/storage_limit: 20Gi
