@@ -1,0 +1,27 @@
+---
+# The restored copy holds real data and no app should ever reach it. It carries none of the
+# labels the postgres-argus policy admits, so only the CloudNativePG operator may connect.
+# Kubelet probes come from the host, which Cilium admits regardless of policy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: argus-restore-test-postgres
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: postgres-argus-restore-test
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: database
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudnative-pg
+      ports:
+        - port: 5432
+          protocol: TCP
+        - port: 8000
+          protocol: TCP

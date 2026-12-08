@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/cluster_v1.json
+---
+# Throwaway copy of postgres-argus, rebuilt from its backups to prove they restore.
+#
+# Deliberately has no `plugins` block: attaching barman-cloud as WAL archiver here would write
+# into the source's backup path and corrupt the real backups. Recovery only reads, through
+# externalClusters below.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres-argus-restore-test
+spec:
+  instances: 1
+  inheritedMetadata:
+    annotations:
+      resize.topolvm.io/storage_limit: 20Gi
+      resize.topolvm.io/threshold: 20%
+      resize.topolvm.io/increase: 20%
+  # Must hold what the source holds; same size as postgres-argus.
+  storage:
+    size: 5Gi
+    storageClass: longhorn
+  bootstrap:
+    recovery:
+      source: source
+      database: argus
+      owner: argus
+  externalClusters:
+    - name: source
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: argus
+          # The source cluster's name, which is its directory in the ObjectStore.
+          serverName: postgres-argus
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi

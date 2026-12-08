@@ -1,0 +1,24 @@
+---
+# Opt-in: this is only reconciled while ./argus-db-restore-drill/ks.yaml is listed in
+# ../kustomization.yaml. Listing it starts the drill; taking it out again lets the parent prune
+# this Kustomization, and deletionPolicy WaitForTermination removes the test cluster and its PVC.
+# See app/README.md.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: argus-db-restore-drill
+spec:
+  dependsOn:
+    - name: argus-db
+      namespace: argus
+  interval: 1h
+  path: ./kubernetes/apps/argus/argus-db-restore-drill/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: argus
+  # Restoring a base backup and replaying WAL takes longer than the default 5 minutes.
+  timeout: 30m
+  wait: true

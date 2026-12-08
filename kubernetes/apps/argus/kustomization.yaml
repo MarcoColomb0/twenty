@@ -10,3 +10,5 @@ resources:
   - ./namespace.yaml
   - ./argus-db/ks.yaml
   - ./argus/ks.yaml
+  # Restore drill, off by default: uncomment to start it (see argus-db-restore-drill/app/README.md).
+  # - ./argus-db-restore-drill/ks.yaml
