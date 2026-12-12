@@ -1,0 +1,15 @@
+---
+# The canary is offline by design (it fails if a request leaves 127.0.0.1), so it gets no network
+# at all: not even the DNS and internet the scraper has. Probes come from the host, which Cilium
+# admits regardless of policy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: argus-scraper-canary
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: argus-scraper-canary
+  policyTypes:
+    - Ingress
+    - Egress
