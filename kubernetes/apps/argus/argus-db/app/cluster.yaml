@@ -50,6 +50,13 @@ spec:
         login: true
         passwordSecret:
           name: argus-scraper-db
+      # The admin panel gets its own login too: what it may read and write is granted by the app's
+      # migrations (apps/web/scripts/panel-grants.sql), applied when a web pod starts and the role exists.
+      - name: argus_panel
+        ensure: present
+        login: true
+        passwordSecret:
+          name: argus-panel-db
   monitoring:
     customQueriesConfigMap:
       - name: argus-metrics

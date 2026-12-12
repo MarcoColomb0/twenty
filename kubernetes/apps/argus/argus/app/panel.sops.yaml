@@ -1,0 +1,24 @@
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: argus-panel
+type: Opaque
+stringData:
+  DATABASE_URL: ENC[AES256_GCM,data:bX5yMz3HQNz479yq9adBZKLNJMl/c07AidDebHldVgMAM55gsYDuw5I6R5DToguFnY7SvKQ7S3D3dVC1yYOIrIyE3degjXPL5uq/bxs9BSLC+HsrXtgXRjA/SSehpaX+VBY++tDwsYSM4f7Vxg1LXelAHyE=,iv:g1841mR89EDmGD09gKd8qk/G54rPNDNUus6kUWOm9w4=,tag:rI1MrW0YnK3drg0WTYAcnw==,type:str]
+sops:
+  age:
+    - enc: |
+        -----BEGIN AGE ENCRYPTED FILE-----
+        YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB2RkRCZFUxV2J4L2xRNlg3
+        dGt4K0MrQ2ZMQ0lPUkVKZ1Vjb2JLckFZSlE4ClFwQ3dMUnNRNnQwTCtvTXJudFQ1
+        WWQ3N0hUZ1FkaCs5dkJ0bXgxN1QrQWcKLS0tIDZoeXJSSlpIQWJseERQRHViZEMz
+        RVpPNC9KTWZOeHkvNjR3Y28zendBU1UK/qt2MU1llPAqfwAdfS3eDaYRX4sKJ/hk
+        fvszW8jGNq1jmbJsEVBJsooBAXJmvvHOdMD4xr87Q/UIJjHDutCc8w==
+        -----END AGE ENCRYPTED FILE-----
+      recipient: age1txcyeza70lxefaz3m45jxyf074czteej3z843js7z9fh8ndv5pxqll2tex
+  encrypted_regex: ^(data|stringData)$
+  lastmodified: "2026-12-12T23:00:42Z"
+  mac: ENC[AES256_GCM,data:CTuq6R6RBmoZhcvtBeIYOWacCFLoSxjA/Xpcl8hunm/akkhJCJbT40BpNOARfuXv1ovAKUrK6dYfGRlAjGPX/IFtn6Y1gFuvqTvNcL5hEu2heqkBrnMJ1WEUgPJVMJwBE+tNSaH2zN1N2Q+O8C4GuHndAOf6Pqp3OycGCspwNgA=,iv:6QnlJq4HFFZvozH2MLzz91ITPmEu2ZEaQRSSC5TxiK8=,tag:khm2ALaovLpp2KzjVpBcrw==,type:str]
+  mac_only_encrypted: true
+  version: 3.13.3

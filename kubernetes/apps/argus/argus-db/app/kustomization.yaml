@@ -6,6 +6,7 @@ components:
   - ../../../../components/cnpg-backup
 resources:
   - ./scraper-role.sops.yaml
+  - ./panel-role.sops.yaml
   - ./cluster.yaml
   - ./custom-queries.yaml
   - ./podmonitor.yaml
