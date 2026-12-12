@@ -12,15 +12,17 @@ spec:
   primaryUpdateMethod: switchover
   # A database that fills its volume stops accepting writes, which is the
   # failure pvc-autoresizer exists to prevent -- and unlike the app volumes,
-  # these grow on their own without anyone touching them. Currently 0.62G of
-  # 2Gi per instance.
+  # these grow on their own without anyone touching them. Data is ~0.6G, but
+  # WAL is kept on the primary until it reaches the object store: three days
+  # of an unreachable S3 endpoint filled the old 10Gi ceiling and took the
+  # database down. The ceiling has to cover an archive outage, not the data.
   #
   # inheritedMetadata is the only hook CNPG offers here: it stamps every object
   # it creates for the Cluster, PVCs included. Services and pods pick the
   # annotation up too, where it means nothing and costs nothing.
   inheritedMetadata:
     annotations:
-      resize.topolvm.io/storage_limit: 10Gi
+      resize.topolvm.io/storage_limit: 20Gi
       resize.topolvm.io/threshold: 20%
       resize.topolvm.io/increase: 20%
   storage:
