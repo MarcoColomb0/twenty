@@ -474,6 +474,25 @@ spec:
                       || req.URL.Path in ["/api/mobile/notifications", "/api/push"])))
               apply:
                 - RemoveInBandRuleByID(911100) # method not allowed by policy
+            # Pocket ID's web UI writes through its JSON API with PUT, PATCH and
+            # DELETE -- editing your own account, renaming or removing a
+            # passkey, every admin page. Saving an account change sent:
+            #   rule_name   native_rule:911100
+            #   uri         /api/users/me
+            # four times in a row, which overflowed appsec-native into a ban on
+            # the household's WAN address. Cluster pods reach id.${SECRET_DOMAIN}
+            # through Cloudflare from that same address, so every app's OIDC
+            # discovery then got the ban page and nobody could sign in anywhere.
+            #
+            # Scoped to /api/ so the rest of the host keeps method enforcement;
+            # every route under it requires a session or an API key anyway.
+            - filter: >-
+                IsInBand
+                && req.Host == "id.${SECRET_DOMAIN}"
+                && req.Method in ["PUT", "PATCH", "DELETE"]
+                && req.URL.Path matches "^/api/"
+              apply:
+                - RemoveInBandRuleByID(911100) # method not allowed by policy
           # By default every in-band block raises its own alert. A scanner sends
           # hundreds of requests in the seconds before its ban reaches the
           # bouncer, so one burst became 100-330 alerts: 1316 of 1339 in a week
