@@ -9,11 +9,6 @@ spec:
     name: pocket-id-operator
   interval: 1h
   values:
-    # Deprecated top-level block; the instance is configured under
-    # pocket-id-instance below.
-    instance:
-      enabled: false
-
     pocket-id-instance:
       instance:
         enabled: true
@@ -28,16 +23,17 @@ spec:
         spec:
           appUrl: https://id.${SECRET_DOMAIN}
 
-          # spec.image is a CRD *schema default*: the API server stamps it into
-          # the stored object on first write and never revisits it. This instance
-          # was created under operator 0.11.1 and stayed pinned to pocket-id
-          # 2.11.0 through two operator bumps, because a field that is already
-          # set is not re-defaulted when the CRD's default changes. Operator
-          # 0.14.0 then added a hard floor of pocket-id v2.14.0 and halts the
-          # process below it, so the app has to be moved first and explicitly.
-          # Pinning it here also lets Renovate's kubernetes manager track
-          # pocket-id directly instead of inheriting the operator's default.
-          image: ghcr.io/pocket-id/pocket-id:v2.19.3-distroless
+          # The operator halts on a pocket-id outside its supported range, so a
+          # major of either one moves both in the same change: operator 1.x
+          # requires pocket-id v3 and 0.x cannot drive it. The operator applies
+          # the new image before it checks the version, so one commit is safe.
+          # From v3 the plain tag is the distroless image; there is no
+          # -distroless suffix any more.
+          image: ghcr.io/pocket-id/pocket-id:v3.0.0
+
+          # Set implicitly by operator 0.x; 1.x leaves it to the spec. Keeps git
+          # the only source of settings.
+          uiConfigDisabled: true
 
           encryptionKey:
             valueFrom:
