@@ -34,8 +34,8 @@ spec:
           migrate:
             image: &web-image
               repository: ghcr.io/marcocolomb0/argus-web
-              tag: 0.41.0
-              digest: sha256:e72207280ba6656fc58295dfea15535e83e6776498881e4fb63b77aef1672140
+              tag: 0.42.0
+              digest: sha256:d16474c6ede0362419f0cd5993785242d61c975c852f2616a768de39770d7d28
             command:
               - "node"
               - "/migrate/scripts/migrate.mjs"
@@ -130,8 +130,8 @@ spec:
             # matching this shape.
             image:
               repository: ghcr.io/marcocolomb0/argus-panel
-              tag: 0.41.0
-              digest: sha256:48268a132ddb363bb15b667918f7421492b35e6ddb6536d1935168be62980fcd
+              tag: 0.42.0
+              digest: sha256:5f2d0ebf2f4a29ff35fae75dd47e2b6e8d519ed3e9e456ab6922401e97aee941
             env:
               # Its own login (argus_panel): only what apps/web/scripts/panel-grants.sql grants.
               DATABASE_URL:
@@ -177,8 +177,8 @@ spec:
           app:
             image: &worker-image
               repository: ghcr.io/marcocolomb0/argus-worker
-              tag: 0.41.0
-              digest: sha256:20561517238f3e7b07bed28e48caf10f20c0e072a01ea42e3d5da85fc94b9330
+              tag: 0.42.0
+              digest: sha256:5c28d7b8e2c9de2ec544580ea439133127acaa87c6f5a0a9d4d574c68fc1d239
             args:
               - "general"
             env:
