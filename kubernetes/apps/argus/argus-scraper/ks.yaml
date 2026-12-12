@@ -1,0 +1,28 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: argus-scraper
+spec:
+  dependsOn:
+    # The canary Job must have passed on this image first: if it fails, this Kustomization is not
+    # applied and the running scraper keeps its old image. Read the reason with
+    # `kubectl -n argus logs job/argus-scraper-canary | tail -n 1`.
+    - name: argus-scraper-canary
+      namespace: argus
+    # The argus-browser volume, the secrets and the schema the scraper needs.
+    - name: argus
+      namespace: argus
+  interval: 1h
+  path: ./kubernetes/apps/argus/argus-scraper/app
+  postBuild:
+    substituteFrom:
+      - name: cluster-secrets
+        kind: Secret
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: argus
+  wait: false

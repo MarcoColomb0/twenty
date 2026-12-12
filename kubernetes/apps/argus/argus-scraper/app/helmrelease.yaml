@@ -1,0 +1,149 @@
+---
+# The scraper has a release of its own so that a Kustomization can hold it back: it applies only
+# after the canary Job (argus-scraper-canary) has passed on the same image. The web, panel and
+# general worker stay in the argus release and roll out as before. The browser profile volume
+# (argus-browser, with the Cloudflare clearance) is not part of either release: it is a PVC in
+# the argus Kustomization, mounted here by claim name.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: argus-scraper
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: argus
+  dependsOn:
+    # Migrations run in the web pods' init container; a scraper image may need its new schema.
+    # Also what lets the scraper leave the argus release (and its Deployment of the same name) first.
+    - name: argus
+  interval: 1h
+  values:
+    controllers:
+      # CardMarket listing scraper: one stealth browser, one page at a time. Keep it at one replica:
+      # caps are shared through the database, but two browsers would double the request rate.
+      scraper:
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            # The same image as the general worker (argus/app/helmrelease.yaml) and the canary Job
+            # (argus-scraper-canary/app/job.yaml); a release moves the three together. Keep
+            # repository, tag and digest adjacent: argus's release workflow bumps them by this shape.
+            image:
+              repository: ghcr.io/marcocolomb0/argus-worker
+              tag: 0.41.0
+              digest: sha256:20561517238f3e7b07bed28e48caf10f20c0e072a01ea42e3d5da85fc94b9330
+            args:
+              - "scraper"
+            env:
+              # Its own limited login and no other secret: this pod runs a browser on untrusted
+              # pages, so it must not hold anything that would reach users' data.
+              DATABASE_URL:
+                valueFrom:
+                  secretKeyRef:
+                    name: argus-scraper
+                    key: DATABASE_URL
+              SCRAPER_REMOTE_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: argus-remote
+                    key: SCRAPER_REMOTE_SECRET
+              TZ: Europe/Rome
+              APP_URL: https://app.${SAAS_SECRET_DOMAIN}
+              # Pacing: see apps/worker/argus_worker/scraper/pacing.py. Challenges that do not clear
+              # are solved by hand over remote control during the window, which is what this pace
+              # leans on; the yellow-card and post-block ramp guards still apply.
+              # 09:00 to midnight, Europe/Rome (TZ above): no scraping overnight.
+              SCRAPE_WINDOW: "9-24"
+              SCRAPE_WINDOW_JITTER_M: "30"
+              # ~110-130 pages/hour before the cap: 25-50 page sessions 8-20 s apart, 3-8 minute
+              # breaks. 15 hours at 120 is the daily cap, less up to 25% per day.
+              SCRAPE_HOURLY_CAP: "120"
+              SCRAPE_DAILY_CAP: "1800"
+              SCRAPE_DELAY_MIN: "8"
+              SCRAPE_DELAY_MAX: "20"
+              SCRAPE_SESSION_MIN: "25"
+              SCRAPE_SESSION_MAX: "50"
+              SCRAPE_BREAK_MIN_M: "3"
+              SCRAPE_BREAK_MAX_M: "8"
+              # Searches are what CardMarket guards (a burst of 10 in 15 minutes got challenged on
+              # 2026-10-07): doubled, still well apart.
+              SCRAPE_SEARCH_MIN_GAP_S: "180"
+              SCRAPE_SEARCH_HOURLY_CAP: "8"
+              SCRAPE_RATE_LIMIT_COOLDOWN_M: "60"
+              SCRAPE_BLOCK_COOLDOWN_H: "12"
+              SCRAPE_BLOCK_COOLDOWN_MAX_H: "168"
+              # Headed on Xvfb (hexium: headless is still detectable on some sites).
+              SCRAPE_HEADLESS: "0"
+              # A Cloudflare check that does not clear by itself stays open this long: admins get a
+              # push and solve it with "Take control" on /admin (VNC over /vnc, see the remote
+              # service and route below). Unsolved, it counts as a block.
+              SCRAPE_HUMAN_WAIT_M: "15"
+              # If `argus-worker browser-check` reports a software WebGL renderer (llvmpipe or
+              # SwiftShader), route WebGL through the iGPU via Vulkan:
+              # SCRAPE_CHROME_ARGS: "--use-angle=vulkan --enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan"
+            securityContext:
+              allowPrivilegeEscalation: false
+              # Chromium writes outside the mounted paths (crash reports, font caches).
+              readOnlyRootFilesystem: false
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 50m
+                # The linux-native persona shows the real GPU; without one Chromium falls back to a
+                # software renderer, a classic bot tell. Needs sharedDevNum >= 3 on the Intel GPU
+                # plugin: the scraper shares an iGPU with Immich and the canary Job
+                # (kube-system/intel-device-plugins-gpu).
+                gpu.intel.com/i915: 1
+              limits:
+                # iGPU buffers are shmem charged to this cgroup, and so is the
+                # memory-backed /dev/shm below. Keep this small: the scraper shares
+                # a node with an Immich GPU consumer, and Immich ML on twenty-lp01
+                # once took the node out of memory entirely -- the kernel then
+                # killed kube-apiserver, not the pod responsible.
+                memory: 2Gi
+                gpu.intel.com/i915: 1
+
+    defaultPodOptions:
+      # The images are private (private repo); see ghcr.sops.yaml.
+      imagePullSecrets:
+        - name: argus-ghcr
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+
+    persistence:
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+      browser:
+        existingClaim: argus-browser
+        advancedMounts:
+          scraper:
+            app:
+              - path: /data
+      # Chromium needs more shared memory than the container default of 64 MiB.
+      shm:
+        type: emptyDir
+        medium: Memory
+        sizeLimit: 1Gi
+        advancedMounts:
+          scraper:
+            app:
+              - path: /dev/shm
+
+    service:
+      # The scraper's remote control: a WebSocket bridge to VNC on its browser display. Reached at
+      # /vnc on the panel's host (argus/app/httproute.yaml), never from the public gateway.
+      remote:
+        controller: scraper
+        # Alone in this release, so app-template names it after the release: `argus-scraper`, which
+        # argus/app/httproute.yaml points /vnc at. A second service here would rename it.
+        ports:
+          http:
+            port: 5800
