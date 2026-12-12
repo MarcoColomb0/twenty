@@ -1,0 +1,27 @@
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: argus-panel-db
+  labels:
+    cnpg.io/reload: "true"
+type: kubernetes.io/basic-auth
+stringData:
+  username: ENC[AES256_GCM,data:XAQygAaHY4RqgkE=,iv:HsfOK36hpgMeCQCYUckVzivo1q6jJNfr6jmfgaq+JTo=,tag:z+TanwXbEyH+Go48cU27+w==,type:str]
+  password: ENC[AES256_GCM,data:OnL/QHwwDJEJ4GgO/WO58jVUutDLDHQ4djoo3lYsfAo9lIJG4Al44t2grs1qirHlIQuZakm4dFJZN1I3dP9FPA==,iv:cScZ2hgEzM6mr9OwEJf08WwixuPM/K2NDJ7/gPrQ5Zg=,tag:IRy0TTOJ6Uav0ihXa3qUnQ==,type:str]
+sops:
+  age:
+    - enc: |
+        -----BEGIN AGE ENCRYPTED FILE-----
+        YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBNTDc4OHBHOFdGKzVFQjhq
+        dXFUalkxRXFXanMrVjJYUFBmUURWRnNLaUJZClEvdVh4TlhvZ3lrRm11V0ZnaW5K
+        Y3pMWll1dCtjbjZkdE9xcllTUXVJVTAKLS0tIC83dWV6T09uVnN6TzhUTjh6bG1R
+        YldmNXM3UTRCNll1SUl2bHJrRm8wd0kKxK11h3+VK3/awfNhdz3B+GkVxsCTDkxX
+        EuYNgSv/A0zIEqEyC6rvJIGb3D1HCCtxx7m1y1GpgfOq/70xd+6dBg==
+        -----END AGE ENCRYPTED FILE-----
+      recipient: age1txcyeza70lxefaz3m45jxyf074czteej3z843js7z9fh8ndv5pxqll2tex
+  encrypted_regex: ^(data|stringData)$
+  lastmodified: "2026-12-12T23:00:42Z"
+  mac: ENC[AES256_GCM,data:DuVQ9siHvsx7WjXxUH4N1ZWrpEdWfIHqyRwDGvL9buDEzzj6mAoHHXc2GjEDDof/oW6FrFrRGICWs99q2IH/1fUXVGKHF4ypzTdEMOJM08DrPOcyJtaYtOEmZGIxvc9LMYvtv5RTBTF/dFHv8czGwftM8Zx45XNUAMPKbqQh+Uo=,iv:IuJV32ZFcE+DUbnzs9/LKtBKCcgMyWR4raheCR72goA=,tag:1U1WTrKGEs2EjYTXkEZujg==,type:str]
+  mac_only_encrypted: true
+  version: 3.13.3

@@ -10,6 +10,7 @@ resources:
   - ./ocirepository.yaml
   - ./secret.sops.yaml
   - ./scraper.sops.yaml
+  - ./panel.sops.yaml
   - ./remote.sops.yaml
   - ./ghcr.sops.yaml
   - ./pvc.yaml
