@@ -71,8 +71,9 @@ spec:
         - path:
             type: PathPrefix
             value: /vnc
+      # The scraper's Service, alone in its release (argus-scraper/app/helmrelease.yaml).
       backendRefs:
-        - name: argus-remote
+        - name: argus-scraper
           port: 5800
     - backendRefs:
         - name: argus-panel
