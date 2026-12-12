@@ -133,7 +133,12 @@ spec:
               tag: 0.41.0
               digest: sha256:48268a132ddb363bb15b667918f7421492b35e6ddb6536d1935168be62980fcd
             env:
-              DATABASE_URL: *db-url
+              # Its own login (argus_panel): only what apps/web/scripts/panel-grants.sql grants.
+              DATABASE_URL:
+                valueFrom:
+                  secretKeyRef:
+                    name: argus-panel
+                    key: DATABASE_URL
               # Its own origin. The session cookie is host-only, so signing in to the panel is
               # separate from the app.
               BETTER_AUTH_URL: &panel-url https://panel.${SAAS_SECRET_DOMAIN}
