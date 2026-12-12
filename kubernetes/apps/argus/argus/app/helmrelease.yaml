@@ -34,8 +34,8 @@ spec:
           migrate:
             image: &web-image
               repository: ghcr.io/marcocolomb0/argus-web
-              tag: 0.40.3
-              digest: sha256:1ea6b85de910f1fc92ecc20e2c288254b7c4420e7c46103901e0a0fcfda7de8a
+              tag: 0.41.0
+              digest: sha256:e72207280ba6656fc58295dfea15535e83e6776498881e4fb63b77aef1672140
             command:
               - "node"
               - "/migrate/scripts/migrate.mjs"
@@ -130,8 +130,8 @@ spec:
             # matching this shape.
             image:
               repository: ghcr.io/marcocolomb0/argus-panel
-              tag: 0.40.3
-              digest: sha256:33573893a879dd5b74522f21bf7457e207ad66024f6003d9b72d9ac2ff1883bf
+              tag: 0.41.0
+              digest: sha256:48268a132ddb363bb15b667918f7421492b35e6ddb6536d1935168be62980fcd
             env:
               DATABASE_URL: *db-url
               # Its own origin. The session cookie is host-only, so signing in to the panel is
@@ -172,8 +172,8 @@ spec:
           app:
             image: &worker-image
               repository: ghcr.io/marcocolomb0/argus-worker
-              tag: 0.40.3
-              digest: sha256:f20a2e97c902dbe18cbe1a986b4c0351019765a743b89caeb9310b88a9779559
+              tag: 0.41.0
+              digest: sha256:20561517238f3e7b07bed28e48caf10f20c0e072a01ea42e3d5da85fc94b9330
             args:
               - "general"
             env:
