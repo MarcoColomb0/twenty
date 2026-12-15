@@ -32,8 +32,8 @@ spec:
             # repository, tag and digest adjacent: argus's release workflow bumps them by this shape.
             image:
               repository: ghcr.io/marcocolomb0/argus-worker
-              tag: 0.44.0
-              digest: sha256:ad62620cf367e95004582e665e192f51b2f06f910b3e462c7f345ab69ce662fd
+              tag: 0.44.1
+              digest: sha256:a15b00e9eeae3265af15dd411f184fdbb8519a222081a96b658ab17597e24667
             args:
               - "scraper"
             env:
