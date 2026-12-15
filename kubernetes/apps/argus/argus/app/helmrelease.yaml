@@ -321,12 +321,13 @@ spec:
                     value: '^(/|%2[Ff])(icons|og)(/|%2[Ff])[A-Za-z0-9._-]+$'
               # Card art, public and signed out: browsers and the phone app load every card image
               # through it, so leaving it out (as the watch-week list did) breaks the catalogue
-              # for everyone outside the LAN. tcgdex or optcg, then 2 to 8 segments ending in an
+              # for everyone outside the LAN. tcgdex, optcg, opcg (official One Piece list) or chs
+              # (Simplified Chinese dataset), then 2 to 8 segments ending in an
               # image extension; cm was removed from the app and is refused here.
               - method: GET
                 path: &card-art
                   type: RegularExpression
-                  value: '^/api/images/card/(tcgdex|optcg)(/[A-Za-z0-9._-]+){1,7}/[A-Za-z0-9._-]+[.](webp|jpg|jpeg|png)$'
+                  value: '^/api/images/card/(tcgdex|optcg|opcg|chs)(/[A-Za-z0-9._-]+){1,7}/[A-Za-z0-9._-]+[.](webp|jpg|jpeg|png)$'
               - method: HEAD
                 path: *card-art
               # Read API. Better Auth: only get-session (the phone app); /api/health stays for Gatus.

@@ -120,7 +120,7 @@ spec:
 # Egress for the web, panel and worker pods (the scraper has its own, in argus-scraper). The web
 # app fetches remote content on a visitor's behalf (card art through /api/images/card), so a
 # request forged server-side must not be able to reach the LAN or the cluster. Allowed:
-#  - the internet, minus private, CGNAT and link-local ranges: TCGdex, optcgapi and CardMarket
+#  - the internet, minus private, CGNAT and link-local ranges: TCGdex, optcgapi, the official One Piece card list, GitHub raw (the Chinese dataset) and CardMarket
 #    downloads, the ECB rates, Resend, Cloudflare Turnstile, web push services;
 #  - the Postgres cluster, which every one of them uses (the web pods' migrate init container too);
 #  - kube-dns. Cluster DNS forwards the app's own hostnames to the LAN resolver, so the public and
