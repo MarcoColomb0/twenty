@@ -53,3 +53,8 @@ spec:
     # Pruning rewrites the repository, so it is deliberately infrequent: it is
     # the expensive operation, and forget alone already drops the snapshots.
     pruneIntervalDays: 14
+    # A mover killed mid-run leaves its restic lock behind, and every later
+    # forget fails on it while the backup itself still succeeds. Changing this
+    # value makes the next run `restic unlock` once (stale locks only) and record
+    # it in status.restic.lastUnlocked. Bump it after an S3 outage.
+    unlock: "2026-12-18"
