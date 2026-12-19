@@ -331,10 +331,12 @@ spec:
               - method: HEAD
                 path: *card-art
               # Read API. Better Auth: only get-session (the phone app); /api/health stays for Gatus.
+              # site-export: the landing's nightly prices, fetched by its GitHub Action with a bearer token
+              # (checked in the handler); runner addresses are not fixed.
               - method: GET
                 path:
                   type: RegularExpression
-                  value: '^/api/(auth/get-session|health|images/product/[1-9][0-9]{0,9}|search/(cards|products|sealed)|mobile/(alerts|catalog|holdings|home|market|notifications|portfolios|sets|wanted|holdings/[0-9a-fA-F-]{36}))$'
+                  value: '^/api/(auth/get-session|health|images/product/[1-9][0-9]{0,9}|search/(cards|products|sealed)|site-export/(sets|cards)|mobile/(alerts|catalog|holdings|home|market|notifications|portfolios|sets|wanted|holdings/[0-9a-fA-F-]{36}))$'
               - method: GET
                 path:
                   type: RegularExpression
