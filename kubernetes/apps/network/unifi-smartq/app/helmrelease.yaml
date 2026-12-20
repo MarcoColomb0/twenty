@@ -13,6 +13,7 @@ spec:
       unifi-smartq:
         type: cronjob
         cronjob:
+          suspend: true
           schedule: "*/5 * * * *"
           concurrencyPolicy: Forbid
           successfulJobsHistory: 1
