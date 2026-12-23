@@ -39,7 +39,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: canary
-          image: ghcr.io/marcocolomb0/argus-worker:0.47.0@sha256:245d6ee0d117984e48ccc6bddb0bb10ba5bc39c551ecc8851689a3251a6c46d7
+          image: ghcr.io/marcocolomb0/argus-worker:0.47.1@sha256:28e6678472481ed5a17af4ed59a6d7e9f7001076ef637c18b977b1ed19739576
           args:
             - browser-check
             - --canary
