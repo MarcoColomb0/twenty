@@ -23,7 +23,7 @@ spec:
               # NET_ADMIN to be of any use. Clients here connect by name
               # through the LAN resolver instead.
               repository: ghcr.io/servercontainers/samba
-              tag: smbd-only-latest@sha256:31b90ea7fe3258d30fccd971c85743b92694605f4b43dc8a4df23a202fced06a
+              tag: smbd-only-latest@sha256:7cd928672b082107f7a7269c25ddb9db60b64abfef692adcea849e3b4b874411
             env:
               AVAHI_DISABLE: "true"
               WSDD2_DISABLE: "true"
