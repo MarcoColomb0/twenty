@@ -29,7 +29,7 @@ spec:
           # the new image before it checks the version, so one commit is safe.
           # From v3 the plain tag is the distroless image; there is no
           # -distroless suffix any more.
-          image: ghcr.io/pocket-id/pocket-id:v3.2.0
+          image: ghcr.io/pocket-id/pocket-id:v3.4.0
 
           # Set implicitly by operator 0.x; 1.x leaves it to the spec. Keeps git
           # the only source of settings.
