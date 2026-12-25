@@ -90,7 +90,7 @@ spec:
           app:
             image:
               repository: ghcr.io/dispatcharr/dispatcharr
-              tag: 0.34.1
+              tag: 0.35.1
             env:
               DISPATCHARR_ENV: aio
               DISPATCHARR_PORT: &port 9191
