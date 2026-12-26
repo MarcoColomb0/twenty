@@ -1,0 +1,37 @@
+---
+# A weekly full and a daily differential: a differential uploads only what
+# changed since the last full, which is what the uplink can afford. If there is
+# no full yet, pgBackRest turns the first differential into one.
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: "${APP}-full"
+spec:
+  # Six fields: CNPG schedules include seconds.
+  schedule: "${PGBACKREST_TIME:=0 0 2} * * 0"
+  backupOwnerReference: self
+  cluster:
+    name: "postgres-${APP}"
+  method: plugin
+  # The plugin cannot back up from a replica, which is CNPG's default.
+  target: primary
+  pluginConfiguration:
+    name: pgbackrest.cnpg.opera.com
+    parameters:
+      type: full
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: "${APP}-diff"
+spec:
+  schedule: "${PGBACKREST_TIME:=0 0 2} * * 1-6"
+  backupOwnerReference: self
+  cluster:
+    name: "postgres-${APP}"
+  method: plugin
+  target: primary
+  pluginConfiguration:
+    name: pgbackrest.cnpg.opera.com
+    parameters:
+      type: diff
