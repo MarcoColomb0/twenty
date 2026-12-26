@@ -30,6 +30,8 @@ spec:
   # what lets recovery land between them rather than only on one.
   plugins:
     - name: barman-cloud.cloudnative-pg.io
+      # TEMPORARY: S3 host is dead, see miniflux-db.
+      enabled: false
       isWALArchiver: true
       parameters:
         barmanObjectName: "pocket-id"
