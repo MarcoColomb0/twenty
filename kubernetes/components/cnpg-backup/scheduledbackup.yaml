@@ -7,6 +7,8 @@ kind: ScheduledBackup
 metadata:
   name: "${APP}"
 spec:
+  # TEMPORARY: S3 host is dead.
+  suspend: true
   # Six fields: CNPG schedules include seconds.
   schedule: "${CNPG_BACKUP_SCHEDULE:=0 0 2 * * *}"
   backupOwnerReference: self

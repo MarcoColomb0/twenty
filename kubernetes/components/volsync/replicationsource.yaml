@@ -4,6 +4,8 @@ kind: ReplicationSource
 metadata:
   name: "${APP}"
 spec:
+  # TEMPORARY: S3 host is dead.
+  paused: true
   sourcePVC: "${VOLSYNC_CLAIM:=${APP}}"
   trigger:
     # Staggered per app via VOLSYNC_SCHEDULE so several movers do not compete

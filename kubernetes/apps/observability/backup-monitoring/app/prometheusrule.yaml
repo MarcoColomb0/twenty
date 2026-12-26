@@ -8,6 +8,19 @@ metadata:
   name: backup-rules
 spec:
   groups:
+    - name: backups-paused
+      rules:
+        - alert: BackupsStillPaused
+          # Pausing backups silences most of the alerts below, so this is the
+          # only reminder. Fires from 2027-01-03 00:00 UTC; delete it when
+          # backups are re-enabled.
+          expr: vector(time()) > 1798934400
+          labels:
+            severity: critical
+          annotations:
+            summary: Backups are still paused
+            description: VolSync and Postgres backups were paused on 2026-12-26 because the S3 host died.
+
     - name: volsync
       rules:
         - alert: VolSyncBackupOverdue
