@@ -32,6 +32,10 @@ spec:
   # what lets recovery land between them rather than only on one.
   plugins:
     - name: barman-cloud.cloudnative-pg.io
+      # TEMPORARY: S3 host is dead. Off, WAL is discarded instead of piling up
+      # until the volume fills. isWALArchiver: false does not do this -- CNPG
+      # still calls every enabled plugin. Needs a fresh base backup once back on.
+      enabled: false
       isWALArchiver: true
       parameters:
         barmanObjectName: "miniflux"
