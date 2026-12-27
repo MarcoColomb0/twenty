@@ -28,7 +28,7 @@ spec:
           app:
             image:
               repository: ghcr.io/thetastyhanuta/your_spotify_server
-              tag: "1.20.1-fork.9"
+              tag: "1.20.1-fork.11"
             env:
               TZ: &tz Europe/Rome
               # The server reads TIMEZONE, not TZ, for bucketing listens into
@@ -78,7 +78,7 @@ spec:
           app:
             image:
               repository: ghcr.io/thetastyhanuta/your_spotify_client
-              tag: "1.20.1-fork.9"
+              tag: "1.20.1-fork.11"
             env:
               TZ: *tz
               # Baked into the served bundle at container start, so the browser
