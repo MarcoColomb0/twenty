@@ -1,0 +1,47 @@
+---
+# pgBackRest instead of barman-cloud because it encrypts base backups and WAL
+# before upload, with a key only we hold. barman-cloud can only ask the storage
+# provider to encrypt.
+#
+# There is no chart, so this is the upstream release manifest. It has to run in
+# the operator's namespace, which is database here and not cnpg-system.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: database
+resources:
+  # Bump together with SIDECAR_IMAGE below.
+  - https://github.com/operasoftware/cnpg-plugin-pgbackrest/releases/download/v0.10.0/manifest.yaml
+patches:
+  - target:
+      kind: Deployment
+      name: pgbackrest
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: pgbackrest
+      spec:
+        template:
+          spec:
+            containers:
+              - name: pgbackrest
+                args:
+                  - operator
+                  - --server-cert=/server/tls.crt
+                  - --server-key=/server/tls.key
+                  - --client-cert=/client/tls.crt
+                  - --server-address=:9090
+                  - --leader-elect
+                  - --log-level=info
+                env:
+                  - name: SIDECAR_IMAGE
+                    value: docker.io/operasoftware/cnpg-plugin-pgbackrest-sidecar:v0.10.0
+                    valueFrom: null
+                resources:
+                  # Upstream asks for a whole core and 1Gi.
+                  $patch: replace
+                  requests:
+                    cpu: 10m
+                    memory: 64Mi
+                  limits:
+                    memory: 256Mi

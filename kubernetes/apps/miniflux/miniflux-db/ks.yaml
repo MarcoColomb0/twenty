@@ -7,12 +7,16 @@ spec:
   dependsOn:
     - name: cloudnative-pg
       namespace: database
+    - name: plugin-pgbackrest
+      namespace: database
   interval: 1h
   path: ./kubernetes/apps/miniflux/miniflux-db/app
   postBuild:
     substitute:
       APP: miniflux
-      CNPG_BACKUP_SCHEDULE: "0 30 2 * * *"
+      PGBACKREST_TIME: "0 30 2"
+      PGBACKREST_QUEUE_MAX: 12GiB
+      QUOTE: '"'
     substituteFrom:
       - name: cluster-secrets
         kind: Secret

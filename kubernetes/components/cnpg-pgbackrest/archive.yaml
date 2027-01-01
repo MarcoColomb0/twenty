@@ -1,0 +1,55 @@
+---
+apiVersion: pgbackrest.cnpg.opera.com/v1
+kind: Archive
+metadata:
+  name: "${APP}"
+spec:
+  configuration:
+    repositories:
+      # Each cluster gets its own stanza, named after it, under this path.
+      - bucket: "${PGBACKREST_BUCKET:=twenty-eu-postgres}"
+        destinationPath: /pgbackrest
+        # A bare hostname; pgBackRest only speaks HTTPS.
+        endpointURL: s3.eu-central-003.backblazeb2.com
+        encryption: aes-256-cbc
+        encryptionKey:
+          name: "${APP}-pgbackrest"
+          key: ENCRYPTION_KEY
+        s3Credentials:
+          region: eu-central-003
+          uriStyle: path
+          accessKeyId:
+            name: "${APP}-pgbackrest"
+            key: ACCESS_KEY_ID
+          secretAccessKey:
+            name: "${APP}-pgbackrest"
+            key: ACCESS_SECRET_KEY
+        retention:
+          fullType: time
+          full: 30
+          history: 0
+    compression: zst
+    # Without a data block the plugin ignores compression for base backups.
+    data:
+      jobs: 2
+      immediateCheckpoint: true
+      additionalCommandArgs:
+        # Packs small files together: far fewer round trips over a slow uplink.
+        - --repo1-bundle
+    wal:
+      maxParallel: 2
+      archiveAdditionalCommandArgs:
+        # Past this much unarchived WAL, segments are dropped so an S3 outage
+        # cannot fill the volume. That leaves a point-in-time gap until the next
+        # backup. Keep it well below the volume's storage_limit.
+        - --archive-push-queue-max=${PGBACKREST_QUEUE_MAX:=6GiB}
+        # Required by the option above. The plugin does not pass it, and
+        # without it archive-push crashes on every segment.
+        - --pg1-path=/var/lib/postgresql/data/pgdata
+  instanceSidecarConfiguration:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 512Mi

@@ -28,17 +28,14 @@ spec:
   storage:
     size: 2Gi
     storageClass: longhorn
-  # Continuous WAL archiving. The ScheduledBackup takes base backups; this is
-  # what lets recovery land between them rather than only on one.
+  # Continuous WAL archiving, encrypted before it leaves the cluster. The
+  # ScheduledBackups take base backups; this is what lets recovery land between
+  # them rather than only on one.
   plugins:
-    - name: barman-cloud.cloudnative-pg.io
-      # TEMPORARY: S3 host is dead. Off, WAL is discarded instead of piling up
-      # until the volume fills. isWALArchiver: false does not do this -- CNPG
-      # still calls every enabled plugin. Needs a fresh base backup once back on.
-      enabled: false
+    - name: pgbackrest.cnpg.opera.com
       isWALArchiver: true
       parameters:
-        barmanObjectName: "miniflux"
+        pgbackrestObjectName: "miniflux"
   # Without this the pods are BestEffort, which is the first thing the kubelet
   # evicts under node memory pressure -- so the database tier would be killed
   # before any of the apps in front of it. Requests below the limit rather than
