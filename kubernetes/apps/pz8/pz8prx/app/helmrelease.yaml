@@ -1,0 +1,95 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: pz8prx
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: pz8prx
+  interval: 1h
+  values:
+    controllers:
+      pz8prx:
+        # The data volume is ReadWriteOnce, so two pods must never overlap.
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ${PZ8PRX_IMAGE}
+              tag: ${PZ8PRX_TAG}
+            # No command override: the image's entrypoint brings up its own
+            # userspace tunnel client and exposes it as a local SOCKS5 proxy
+            # before starting the app.
+            env:
+              PORT: &port 7861
+            envFrom:
+              - secretRef:
+                  name: pz8prx-env
+            probes:
+              # tcpSocket rather than httpGet: a path here would describe the
+              # workload, which is the one thing this deployment must not do.
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *port
+                  initialDelaySeconds: 20
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness: *probes
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                memory: 2Gi
+    defaultPodOptions:
+      # The cluster is IPv4-only, but these two names resolve to AAAA records
+      # as well and the tunnel client picks one and gives up:
+      # "dial tcp [2606:4700::6810:c052]:443: connect: network is unreachable".
+      # Registration then never completes, its local SOCKS5 listener never
+      # starts, and every fetch through it fails with "Host unreachable".
+      # Pinning the v4 anycast addresses takes DNS out of the path entirely.
+      hostAliases:
+        - ip: 104.16.192.82
+          hostnames:
+            - "api.cloudflareclient.com"
+        - ip: 162.159.192.1
+          hostnames:
+            - "engage.cloudflareclient.com"
+      securityContext:
+        # Left as it ran before: the user is whatever the image sets.
+        runAsNonRoot: false
+    persistence:
+      data:
+        existingClaim: pz8prx-data
+        globalMounts:
+          - path: /data
+    service:
+      app:
+        controller: pz8prx
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        hostnames:
+          - "pz8prx.${SECRET_DOMAIN}"
+        # Internal gateway only. cloudflare-dns watches envoy-external alone,
+        # so nothing here can reach public DNS.
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: *port
