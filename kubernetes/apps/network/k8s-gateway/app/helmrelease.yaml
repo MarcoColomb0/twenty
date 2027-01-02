@@ -9,6 +9,8 @@ spec:
     name: k8s-gateway
   interval: 1h
   values:
+    image:
+      repository: codefloe.com/k8s-gateway/k8s_gateway
     # Split-horizon DNS for the whole LAN. blocky runs three replicas and then
     # forwards the cluster domain here, so a single instance of this made the
     # redundancy in front of it decorative -- and a DNS outage takes the house
