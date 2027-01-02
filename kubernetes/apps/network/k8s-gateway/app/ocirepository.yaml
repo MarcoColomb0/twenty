@@ -13,4 +13,4 @@ spec:
   # Codeberg, not ghcr.io -- upstream moved the project there and the
   # ghcr mirror stopped receiving releases at 3.7.2. It still resolves, so
   # nothing breaks; it simply never advertises another version again.
-  url: oci://codeberg.org/k8s-gateway/charts/k8s-gateway
+  url: oci://codefloe.com/k8s-gateway/charts/k8s-gateway
